@@ -96,7 +96,8 @@ with st.expander('Understanding trader groups: commercial vs non-commercial'):
 Trader classifications are market-specific and differ between report types. Non-commercial is not identical to leveraged funds or managed money, and commercial is not identical to producers or dealers. COT data show aggregate futures positioning (or futures and options combined, depending on coverage), not traders' complete portfolios or intentions.
 """)
 categories = ['Equities', 'Treasuries', 'Commodities', 'FX'] if page == 'Overview' else [page]
-panels = dict(zip(categories, st.tabs(categories))) if page == 'Overview' else {page: st.container()}
+tab_names = ['All', *categories] if page == 'Overview' else categories
+panels = dict(zip(tab_names, st.tabs(tab_names))) if page == 'Overview' else {page: st.container()}
 histories={}; groups={}; errors=[]
 for category,assets in selected.items():
     report='Legacy' if legacy else ('Disaggregated' if category=='Commodities' else 'Financial')
@@ -160,7 +161,15 @@ def show_positioning_table(frame):
                  column_config={'Asset': st.column_config.TextColumn('Asset', pinned=True)})
 
 if page == 'Overview':
-    for category, tab in panels.items():
+    with panels['All']:
+        st.caption('Trader groups follow the selections in each asset class tab.')
+        if summary.empty:
+            st.info('No positioning data available on the selected date.')
+        else:
+            st.caption(' | '.join(f'{category}: {next((groups[name] for name in ASSETS[category] if name in groups), "No data")}' for category in categories))
+            show_positioning_table(summary)
+    for category in categories:
+        tab = panels[category]
         with tab:
             if summary.empty:
                 st.info('No positioning data available for this asset class on the selected date.')
