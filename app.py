@@ -51,6 +51,23 @@ For example, a 1yr percentile of 95% and a 5yr percentile of 60% suggest positio
 
 These thresholds are illustrative screening guides, not probabilities or trading signals. Missing values indicate insufficient valid history or an undefined statistic. CFTC positions are normally measured on Tuesday and published on Friday.
 """)
+    st.markdown('**Colour key**')
+    legend = pd.DataFrame([
+        ['Extreme high','≥95%','≥+2.00'],
+        ['Elevated','80% to <95%','+1.00 to <+2.00'],
+        ['Normal range','>20% to <80%','>-1.00 to <+1.00'],
+        ['Depressed','>5% to 20%','>-2.00 to -1.00'],
+        ['Extreme low','≤5%','≤-2.00'],
+    ], columns=['Positioning','Percentile','Z-score'])
+    legend_colors = {
+        0: 'background-color: #1d4ed8; color: #ffffff; font-weight: bold',
+        1: 'background-color: #dbeafe; color: #1e40af',
+        2: '',
+        3: 'background-color: #ffedd5; color: #9a3412',
+        4: 'background-color: #c2410c; color: #ffffff; font-weight: bold',
+    }
+    st.dataframe(legend.style.apply(lambda row: [legend_colors[row.name]] * len(row), axis=1),
+                 hide_index=True, use_container_width=True)
 categories = ['Equities', 'Treasuries', 'Commodities', 'FX'] if page == 'Overview' else [page]
 panels = dict(zip(categories, st.tabs(categories))) if page == 'Overview' else {page: st.container()}
 histories={}; groups={}; errors=[]
