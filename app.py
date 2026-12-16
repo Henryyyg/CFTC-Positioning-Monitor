@@ -42,6 +42,25 @@ for name,d in histories.items():
 summary=pd.DataFrame(rows)
 st.subheader('Positioning summary')
 st.caption('Percentiles and Z-scores use net positioning as a share of open interest. Percentiles require full observation windows. Missing values are not zero.')
+def show_positioning_table(frame):
+    visible = frame.drop(columns=['CFTC market','Code'],errors='ignore')
+    contract_cols = ['Longs','Shorts','Net','Weekly change','Long change','Short change','4w change','13w change','Open interest']
+    change_cols = ['Weekly change','Long change','Short change','4w change','13w change']
+    percent_cols = ['Net / OI %','1yr percentile','3yr percentile','5yr percentile']
+    formats = {c: '{:,.0f}' for c in contract_cols}
+    formats.update({c: '{:.1f}%' for c in percent_cols})
+    formats['1yr Z-score'] = '{:.2f}'
+    def change_color(value):
+        if pd.isna(value) or value == 0:
+            return ''
+        return 'color: #16a34a' if value > 0 else 'color: #dc2626'
+    styled = visible.style.format({c: fmt for c, fmt in formats.items() if c in visible.columns}, na_rep='—')
+    present_changes = [c for c in change_cols if c in visible.columns]
+    if present_changes:
+        styled = styled.map(change_color, subset=present_changes)
+    st.dataframe(styled,hide_index=True,use_container_width=True,
+                 column_config={'Asset': st.column_config.TextColumn('Asset', pinned=True)})
+
 if page == 'Overview':
     categories = ['Equities', 'Treasuries', 'Commodities', 'FX']
     for category, tab in zip(categories, st.tabs(categories)):
@@ -53,9 +72,9 @@ if page == 'Overview':
                 if category_summary.empty:
                     st.info('No positioning data available for this asset class on the selected date.')
                 else:
-                    st.dataframe(category_summary.drop(columns=['CFTC market','Code'],errors='ignore'),hide_index=True,use_container_width=True)
+                    show_positioning_table(category_summary)
 else:
-    st.dataframe(summary.drop(columns=['CFTC market','Code'],errors='ignore'),hide_index=True,use_container_width=True)
+    show_positioning_table(summary)
 st.download_button('Download summary CSV',summary.to_csv(index=False),'cftc_summary.csv','text/csv')
 if not summary.empty:
     st.plotly_chart(px.bar(summary,x='Asset',y='1yr percentile',color='Trader group',range_y=[0,100]),use_container_width=True)
