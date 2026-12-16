@@ -53,9 +53,9 @@ if page == 'Overview':
                 if category_summary.empty:
                     st.info('No positioning data available for this asset class on the selected date.')
                 else:
-                    st.dataframe(category_summary,hide_index=True,use_container_width=True)
+                    st.dataframe(category_summary.drop(columns=['CFTC market','Code'],errors='ignore'),hide_index=True,use_container_width=True)
 else:
-    st.dataframe(summary,hide_index=True,use_container_width=True)
+    st.dataframe(summary.drop(columns=['CFTC market','Code'],errors='ignore'),hide_index=True,use_container_width=True)
 st.download_button('Download summary CSV',summary.to_csv(index=False),'cftc_summary.csv','text/csv')
 if not summary.empty:
     st.plotly_chart(px.bar(summary,x='Asset',y='1yr percentile',color='Trader group',range_y=[0,100]),use_container_width=True)
