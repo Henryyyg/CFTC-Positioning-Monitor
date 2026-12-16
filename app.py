@@ -17,6 +17,38 @@ selected=ASSETS if page=='Overview' else {page:ASSETS[page]}
 date_slot = st.container()
 st.subheader('Positioning summary')
 st.caption('Percentiles and Z-scores use net positioning as a share of open interest. Percentiles require full observation windows. Missing values are not zero.')
+with st.expander('How to interpret percentiles and Z-scores'):
+    st.markdown("""
+**What is being measured?** Net positioning (longs minus shorts) as a percentage of total open interest, for the selected trader group and report type.
+
+**1yr, 3yr and 5yr percentiles** rank the selected week's net positioning against the last 52, 156 and 260 weekly observations respectively, including the selected week.
+
+| Percentile | Interpretation |
+| --- | --- |
+| 95% or above | Near historical highs in net positioning |
+| 80%–95% | Elevated net positioning |
+| Around 50% | Near the historical median |
+| 5%–20% | Depressed net positioning |
+| 5% or below | Near historical lows in net positioning |
+
+For example, a 1yr percentile of 95% and a 5yr percentile of 60% suggest positioning is elevated relative to the past year but less unusual over a longer horizon.
+
+**1yr Z-score** measures how many standard deviations net positioning is above or below its 52-observation average. It uses the sample standard deviation.
+
+| Z-score | Interpretation |
+| --- | --- |
+| +2 or above | Unusually high net positioning |
+| +1 | One standard deviation above average |
+| 0 | In line with the historical mean |
+| -1 | One standard deviation below average |
+| -2 or below | Unusually low net positioning |
+
+**Why use both?** Percentiles measure historical rank; Z-scores measure the magnitude of the deviation relative to historical variability. A high percentile or positive Z-score does not necessarily mean traders are net long: they may simply be less net short than usual.
+
+**Market implications:** Extreme positioning can flag potential vulnerability to unwinds or short squeezes, but is not a reversal signal. Commercial positions often reflect hedging, and Treasury leveraged fund shorts can reflect basis trades rather than outright directional bets.
+
+These thresholds are illustrative screening guides, not probabilities or trading signals. Missing values indicate insufficient valid history or an undefined statistic. CFTC positions are normally measured on Tuesday and published on Friday.
+""")
 categories = ['Equities', 'Treasuries', 'Commodities', 'FX'] if page == 'Overview' else [page]
 panels = dict(zip(categories, st.tabs(categories))) if page == 'Overview' else {page: st.container()}
 histories={}; groups={}; errors=[]
