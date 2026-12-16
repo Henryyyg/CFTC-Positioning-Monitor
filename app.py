@@ -47,6 +47,8 @@ For example, a 1yr percentile of 95% and a 5yr percentile of 60% suggest positio
 
 **Market implications:** Extreme positioning can flag potential vulnerability to unwinds or short squeezes, but is not a reversal signal. Commercial positions often reflect hedging, and Treasury leveraged fund shorts can reflect basis trades rather than outright directional bets.
 
+**Table colours:** Dark blue highlights percentiles of 95% or above or Z-scores of +2 or above; light blue highlights percentiles from 80% to below 95% or Z-scores from +1 to below +2. Dark orange highlights percentiles of 5% or below or Z-scores of -2 or below; light orange highlights percentiles above 5% through 20% or Z-scores above -2 through -1. Each statistic is coloured independently. Green and red still indicate positive and negative changes.
+
 These thresholds are illustrative screening guides, not probabilities or trading signals. Missing values indicate insufficient valid history or an undefined statistic. CFTC positions are normally measured on Tuesday and published on Friday.
 """)
 categories = ['Equities', 'Treasuries', 'Commodities', 'FX'] if page == 'Overview' else [page]
@@ -93,6 +95,23 @@ def show_positioning_table(frame):
     present_changes = [c for c in change_cols if c in visible.columns]
     if present_changes:
         styled = styled.map(change_color, subset=present_changes)
+    def positioning_color(value, high, elevated, depressed, low):
+        if pd.isna(value):
+            return ''
+        if value >= high:
+            return 'background-color: #1d4ed8; color: #ffffff; font-weight: bold'
+        if value >= elevated:
+            return 'background-color: #dbeafe; color: #1e40af'
+        if value <= low:
+            return 'background-color: #c2410c; color: #ffffff; font-weight: bold'
+        if value <= depressed:
+            return 'background-color: #ffedd5; color: #9a3412'
+        return ''
+    percentile_cols = [c for c in ['1yr percentile','3yr percentile','5yr percentile'] if c in visible.columns]
+    if percentile_cols:
+        styled = styled.map(lambda v: positioning_color(v,95,80,20,5), subset=percentile_cols)
+    if '1yr Z-score' in visible.columns:
+        styled = styled.map(lambda v: positioning_color(v,2,1,-1,-2), subset=['1yr Z-score'])
     st.dataframe(styled,hide_index=True,use_container_width=True,
                  column_config={'Asset': st.column_config.TextColumn('Asset', pinned=True)})
 
