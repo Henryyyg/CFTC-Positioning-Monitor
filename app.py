@@ -68,6 +68,33 @@ These thresholds are illustrative screening guides, not probabilities or trading
     }
     st.dataframe(legend.style.apply(lambda row: [legend_colors[row.name]] * len(row), axis=1),
                  hide_index=True, use_container_width=True)
+with st.expander('Understanding trader groups: commercial vs non-commercial'):
+    st.markdown("""
+**Legacy report**
+
+| Trader group | What it shows |
+| --- | --- |
+| Commercial | Reportable traders classified as commercial hedgers in the relevant market. Positions often offset business or financial exposures. |
+| Non-commercial | Other reportable traders, often funds and speculative investors. Useful for monitoring speculative sentiment and crowded positioning. |
+| Non-reportable | Positions below reporting thresholds, calculated as the residual of total open interest less reportable positions. |
+
+**Commercial examples:** An oil producer may short WTI futures to lock in selling prices; a financial institution may short Treasury futures to hedge interest rate exposure; a company may use FX futures to hedge currency risk. Commercial shorts do not necessarily imply a bearish price outlook.
+
+**Non-commercial positioning:** A historically high net position can indicate crowded speculative exposure and potential vulnerability to an unwind. However, non-commercial positions can also reflect spreads, hedges or relative-value strategies rather than outright directional bets.
+
+**More detailed reports:** Turn off the Legacy report toggle to access Traders in Financial Futures (TFF) for equities, Treasuries and FX, or the Disaggregated report for commodities.
+
+| Asset class | Useful starting point | Additional context |
+| --- | --- | --- |
+| Equities | Non-commercial (Legacy) | Asset managers and leveraged funds (TFF) |
+| Treasuries | Leveraged funds (TFF) | Asset managers (TFF) |
+| Commodities | Managed money (Disaggregated) | Commercial (Legacy), producers and swap dealers (Disaggregated) |
+| FX | Non-commercial (Legacy) | Leveraged funds (TFF) |
+
+**Treasury basis trade caveat:** Leveraged funds may short Treasury futures while holding cash Treasuries. Large futures shorts therefore need not indicate an outright bearish rates view.
+
+Trader classifications are market-specific and differ between report types. Non-commercial is not identical to leveraged funds or managed money, and commercial is not identical to producers or dealers. COT data show aggregate futures positioning (or futures and options combined, depending on coverage), not traders' complete portfolios or intentions.
+""")
 categories = ['Equities', 'Treasuries', 'Commodities', 'FX'] if page == 'Overview' else [page]
 panels = dict(zip(categories, st.tabs(categories))) if page == 'Overview' else {page: st.container()}
 histories={}; groups={}; errors=[]
