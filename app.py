@@ -166,7 +166,7 @@ def show_scope(frame, scope):
     show_positioning_table(frame)
     st.download_button('Download summary CSV',frame.to_csv(index=False),f'cftc_summary_{scope.lower()}.csv','text/csv',key=f'summary_download_{scope}')
     if not frame.empty:
-        st.plotly_chart(px.bar(frame,x='Asset',y='1yr percentile',color='Trader group',range_y=[0,100]),use_container_width=True)
+        st.plotly_chart(px.bar(frame,x='Asset',y='1yr percentile',color='Trader group',range_y=[0,100]),use_container_width=True,key=f'percentile_chart_{scope}')
         name=st.selectbox('Individual asset',frame.Asset.tolist(),key=f'asset_{scope}')
         d=histories[name]; d=d[d.date<=asof].copy()
         months={'3m':3,'6m':6,'1yr':12,'3yr':36,'5yr':60,'10yr':120}
@@ -177,8 +177,8 @@ def show_scope(frame, scope):
         cols=st.columns(4)
         for c,label,value in zip(cols,['Net position','Weekly change','Gross longs','Gross shorts'],[r.net,r.delta_net,r.long,r.short]): c.metric(label,'N/A' if pd.isna(value) else f'{value:,.0f}')
         for fields,title in [(['net'],'Net positioning (contracts)'),(['long','short'],'Gross long and short positions'),(['net_oi'],'Net positioning / open interest (%)'),(['oi'],'Open interest')]:
-            st.plotly_chart(px.line(d,x='date',y=fields,title=title),use_container_width=True)
-        st.plotly_chart(px.bar(d,x='date',y='delta_net',title='Weekly net change'),use_container_width=True)
+            st.plotly_chart(px.line(d,x='date',y=fields,title=title),use_container_width=True,key=f'line_chart_{scope}_{fields[0]}')
+        st.plotly_chart(px.bar(d,x='date',y='delta_net',title='Weekly net change'),use_container_width=True,key=f'weekly_change_chart_{scope}')
         st.download_button('Download asset history',d.to_csv(index=False),f'cftc_history_{scope.lower()}.csv','text/csv',key=f'history_download_{scope}')
     st.subheader('Headline generator')
     st.code('\n'.join(headlines[name] for name in frame.Asset),language=None)
