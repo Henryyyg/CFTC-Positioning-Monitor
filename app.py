@@ -42,7 +42,20 @@ for name,d in histories.items():
 summary=pd.DataFrame(rows)
 st.subheader('Positioning summary')
 st.caption('Percentiles and Z-scores use net positioning as a share of open interest. Percentiles require full observation windows. Missing values are not zero.')
-st.dataframe(summary,hide_index=True,use_container_width=True)
+if page == 'Overview':
+    categories = ['Equities', 'Treasuries', 'Commodities', 'FX']
+    for category, tab in zip(categories, st.tabs(categories)):
+        with tab:
+            if summary.empty:
+                st.info('No positioning data available for this asset class on the selected date.')
+            else:
+                category_summary = summary[summary['Asset'].isin(ASSETS[category])]
+                if category_summary.empty:
+                    st.info('No positioning data available for this asset class on the selected date.')
+                else:
+                    st.dataframe(category_summary,hide_index=True,use_container_width=True)
+else:
+    st.dataframe(summary,hide_index=True,use_container_width=True)
 st.download_button('Download summary CSV',summary.to_csv(index=False),'cftc_summary.csv','text/csv')
 if not summary.empty:
     st.plotly_chart(px.bar(summary,x='Asset',y='1yr percentile',color='Trader group',range_y=[0,100]),use_container_width=True)
