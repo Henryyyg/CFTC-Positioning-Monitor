@@ -8,12 +8,11 @@ from headlines import headline
 st.set_page_config(page_title='CFTC Positioning Monitor',layout='wide')
 st.title('CFTC Positioning Monitor')
 st.caption('Source: CFTC | Positions as of report date, normally Tuesday; publication normally Friday 15:30 ET.')
-page=st.sidebar.radio('Page',['Overview',*ASSETS])
 combined=st.sidebar.radio('Coverage',['Futures only','Futures + options'])=='Futures + options'
 legacy=st.sidebar.toggle('Legacy report (commercial / non-commercial)',value=True)
 if st.sidebar.button('Refresh CFTC data'): st.cache_data.clear(); st.rerun()
 period=st.sidebar.selectbox('Chart history',['3m','6m','1yr','3yr','5yr','10yr','Max'],index=2)
-selected=ASSETS if page=='Overview' else {page:ASSETS[page]}
+selected=ASSETS
 date_slot = st.container()
 st.subheader('Positioning summary')
 st.caption('Percentiles and Z-scores use net positioning as a share of open interest. Percentiles require full observation windows. Missing values are not zero.')
@@ -95,9 +94,9 @@ with st.expander('Understanding trader groups: commercial vs non-commercial'):
 
 Trader classifications are market-specific and differ between report types. Non-commercial is not identical to leveraged funds or managed money, and commercial is not identical to producers or dealers. COT data show aggregate futures positioning (or futures and options combined, depending on coverage), not traders' complete portfolios or intentions.
 """)
-categories = ['Equities', 'Treasuries', 'Commodities', 'FX'] if page == 'Overview' else [page]
-tab_names = ['All', *categories] if page == 'Overview' else categories
-panels = dict(zip(tab_names, st.tabs(tab_names))) if page == 'Overview' else {page: st.container()}
+categories = ['Equities', 'Treasuries', 'Commodities', 'FX']
+tab_names = ['All', *categories]
+panels = dict(zip(tab_names, st.tabs(tab_names)))
 histories={}; groups={}; errors=[]
 for category,assets in selected.items():
     report='Legacy' if legacy else ('Disaggregated' if category=='Commodities' else 'Financial')
@@ -116,13 +115,13 @@ for e in errors: st.warning(e)
 if not histories: st.stop()
 dates=sorted(set().union(*(set(d.date) for d in histories.values())),reverse=True)
 asof=date_slot.selectbox('Position reporting date',dates,format_func=lambda x:x.strftime('%d %b %Y'))
-rows=[]; headlines=[]
+rows=[]; headlines={}
 for name,d in histories.items():
     match=d[d.date==asof]
     if match.empty: st.warning(f'{name}: no observation on selected date'); continue
     r=match.iloc[0]
     rows.append({'Asset':name,'CFTC market':r.market_and_exchange_names,'Code':r[CODE],'Trader group':groups[name],'Longs':r.long,'Shorts':r.short,'Net':r.net,'Weekly change':r.delta_net,'Long change':r.delta_long,'Short change':r.delta_short,'4w change':r.change_4w,'13w change':r.change_13w,'Open interest':r.oi,'Net / OI %':r.net_oi,'1yr percentile':r.p52,'3yr percentile':r.p156,'5yr percentile':r.p260,'1yr Z-score':r.z52})
-    headlines.append(headline(name,r,groups[name]))
+    headlines[name]=headline(name,r,groups[name])
 summary=pd.DataFrame(rows)
 def show_positioning_table(frame):
     visible = frame.drop(columns=['CFTC market','Code','Trader group'],errors='ignore')
@@ -160,44 +159,35 @@ def show_positioning_table(frame):
     st.dataframe(styled,hide_index=True,use_container_width=True,
                  column_config={'Asset': st.column_config.TextColumn('Asset', pinned=True)})
 
-if page == 'Overview':
-    with panels['All']:
-        st.caption('Trader groups follow the selections in each asset class tab.')
-        if summary.empty:
-            st.info('No positioning data available on the selected date.')
-        else:
+def show_scope(frame, scope):
+    if frame.empty:
+        st.info('No positioning data available on the selected date.')
+        return
+    show_positioning_table(frame)
+    st.download_button('Download summary CSV',frame.to_csv(index=False),f'cftc_summary_{scope.lower()}.csv','text/csv',key=f'summary_download_{scope}')
+    if not frame.empty:
+        st.plotly_chart(px.bar(frame,x='Asset',y='1yr percentile',color='Trader group',range_y=[0,100]),use_container_width=True)
+        name=st.selectbox('Individual asset',frame.Asset.tolist(),key=f'asset_{scope}')
+        d=histories[name]; d=d[d.date<=asof].copy()
+        months={'3m':3,'6m':6,'1yr':12,'3yr':36,'5yr':60,'10yr':120}
+        if period!='Max': d=d[d.date>=asof-pd.DateOffset(months=months[period])]
+        r=d.iloc[-1]
+        st.subheader(name+' | '+groups[name])
+        st.caption(f'{r.market_and_exchange_names} | CFTC code {r[CODE]} | {r.get("contract_units", "") }')
+        cols=st.columns(4)
+        for c,label,value in zip(cols,['Net position','Weekly change','Gross longs','Gross shorts'],[r.net,r.delta_net,r.long,r.short]): c.metric(label,'N/A' if pd.isna(value) else f'{value:,.0f}')
+        for fields,title in [(['net'],'Net positioning (contracts)'),(['long','short'],'Gross long and short positions'),(['net_oi'],'Net positioning / open interest (%)'),(['oi'],'Open interest')]:
+            st.plotly_chart(px.line(d,x='date',y=fields,title=title),use_container_width=True)
+        st.plotly_chart(px.bar(d,x='date',y='delta_net',title='Weekly net change'),use_container_width=True)
+        st.download_button('Download asset history',d.to_csv(index=False),f'cftc_history_{scope.lower()}.csv','text/csv',key=f'history_download_{scope}')
+    st.subheader('Headline generator')
+    st.code('\n'.join(headlines[name] for name in frame.Asset),language=None)
+
+for scope in tab_names:
+    with panels[scope]:
+        if scope == 'All':
+            st.caption('Trader groups follow the selections in each asset class tab.')
             st.caption(' | '.join(f'{category}: {next((groups[name] for name in ASSETS[category] if name in groups), "No data")}' for category in categories))
-            show_positioning_table(summary)
-    for category in categories:
-        tab = panels[category]
-        with tab:
-            if summary.empty:
-                st.info('No positioning data available for this asset class on the selected date.')
-            else:
-                category_summary = summary[summary['Asset'].isin(ASSETS[category])]
-                if category_summary.empty:
-                    st.info('No positioning data available for this asset class on the selected date.')
-                else:
-                    show_positioning_table(category_summary)
-else:
-    with panels[page]:
-        show_positioning_table(summary)
-st.download_button('Download summary CSV',summary.to_csv(index=False),'cftc_summary.csv','text/csv')
-if not summary.empty:
-    st.plotly_chart(px.bar(summary,x='Asset',y='1yr percentile',color='Trader group',range_y=[0,100]),use_container_width=True)
-    name=st.selectbox('Individual asset',summary.Asset.tolist())
-    d=histories[name]; d=d[d.date<=asof].copy()
-    months={'3m':3,'6m':6,'1yr':12,'3yr':36,'5yr':60,'10yr':120}
-    if period!='Max': d=d[d.date>=asof-pd.DateOffset(months=months[period])]
-    r=d.iloc[-1]
-    st.subheader(name+' | '+groups[name])
-    st.caption(f'{r.market_and_exchange_names} | CFTC code {r[CODE]} | {r.get("contract_units", "") }')
-    cols=st.columns(4)
-    for c,label,value in zip(cols,['Net position','Weekly change','Gross longs','Gross shorts'],[r.net,r.delta_net,r.long,r.short]): c.metric(label,'N/A' if pd.isna(value) else f'{value:,.0f}')
-    for fields,title in [(['net'],'Net positioning (contracts)'),(['long','short'],'Gross long and short positions'),(['net_oi'],'Net positioning / open interest (%)'),(['oi'],'Open interest')]:
-        st.plotly_chart(px.line(d,x='date',y=fields,title=title),use_container_width=True)
-    st.plotly_chart(px.bar(d,x='date',y='delta_net',title='Weekly net change'),use_container_width=True)
-    st.download_button('Download asset history',d.to_csv(index=False),'cftc_history.csv','text/csv')
-st.subheader('Headline generator')
-st.code('\n'.join(headlines),language=None)
+        frame = summary if scope == 'All' or summary.empty else summary[summary['Asset'].isin(ASSETS[scope])]
+        show_scope(frame, scope)
 st.caption('Treasury futures shorts may reflect basis trades rather than outright bearish bets. Contract mappings should be checked against the displayed official market names before publication.')
