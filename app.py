@@ -10,14 +10,19 @@ st.title('CFTC Positioning Monitor')
 st.caption('Source: CFTC | Positions as of report date, normally Tuesday; publication normally Friday 15:30 ET.')
 page=st.sidebar.radio('Page',['Overview',*ASSETS])
 combined=st.sidebar.radio('Coverage',['Futures only','Futures + options'])=='Futures + options'
-legacy=st.sidebar.toggle('Legacy non-commercial report',value=True)
+legacy=st.sidebar.toggle('Legacy report (commercial / non-commercial)',value=True)
 if st.sidebar.button('Refresh CFTC data'): st.cache_data.clear(); st.rerun()
 period=st.sidebar.selectbox('Chart history',['3m','6m','1yr','3yr','5yr','10yr','Max'],index=2)
 selected=ASSETS if page=='Overview' else {page:ASSETS[page]}
+date_slot = st.container()
+st.subheader('Positioning summary')
+st.caption('Percentiles and Z-scores use net positioning as a share of open interest. Percentiles require full observation windows. Missing values are not zero.')
+categories = ['Equities', 'Treasuries', 'Commodities', 'FX'] if page == 'Overview' else [page]
+panels = dict(zip(categories, st.tabs(categories))) if page == 'Overview' else {page: st.container()}
 histories={}; groups={}; errors=[]
 for category,assets in selected.items():
     report='Legacy' if legacy else ('Disaggregated' if category=='Commodities' else 'Financial')
-    group=st.sidebar.selectbox(f'{category} traders',list(GROUPS[report]),key=category+report)
+    group=panels[category].selectbox('Trader group',list(GROUPS[report]),key=category+report)
     try:
         with st.spinner(f'Loading {category}...'):
             raw=load(report,combined,tuple(assets.values()))
@@ -31,7 +36,7 @@ for category,assets in selected.items():
 for e in errors: st.warning(e)
 if not histories: st.stop()
 dates=sorted(set().union(*(set(d.date) for d in histories.values())),reverse=True)
-asof=st.selectbox('Position reporting date',dates,format_func=lambda x:x.strftime('%d %b %Y'))
+asof=date_slot.selectbox('Position reporting date',dates,format_func=lambda x:x.strftime('%d %b %Y'))
 rows=[]; headlines=[]
 for name,d in histories.items():
     match=d[d.date==asof]
@@ -40,10 +45,8 @@ for name,d in histories.items():
     rows.append({'Asset':name,'CFTC market':r.market_and_exchange_names,'Code':r[CODE],'Trader group':groups[name],'Longs':r.long,'Shorts':r.short,'Net':r.net,'Weekly change':r.delta_net,'Long change':r.delta_long,'Short change':r.delta_short,'4w change':r.change_4w,'13w change':r.change_13w,'Open interest':r.oi,'Net / OI %':r.net_oi,'1yr percentile':r.p52,'3yr percentile':r.p156,'5yr percentile':r.p260,'1yr Z-score':r.z52})
     headlines.append(headline(name,r,groups[name]))
 summary=pd.DataFrame(rows)
-st.subheader('Positioning summary')
-st.caption('Percentiles and Z-scores use net positioning as a share of open interest. Percentiles require full observation windows. Missing values are not zero.')
 def show_positioning_table(frame):
-    visible = frame.drop(columns=['CFTC market','Code'],errors='ignore')
+    visible = frame.drop(columns=['CFTC market','Code','Trader group'],errors='ignore')
     contract_cols = ['Longs','Shorts','Net','Weekly change','Long change','Short change','4w change','13w change','Open interest']
     change_cols = ['Weekly change','Long change','Short change','4w change','13w change']
     percent_cols = ['Net / OI %','1yr percentile','3yr percentile','5yr percentile']
@@ -62,8 +65,7 @@ def show_positioning_table(frame):
                  column_config={'Asset': st.column_config.TextColumn('Asset', pinned=True)})
 
 if page == 'Overview':
-    categories = ['Equities', 'Treasuries', 'Commodities', 'FX']
-    for category, tab in zip(categories, st.tabs(categories)):
+    for category, tab in panels.items():
         with tab:
             if summary.empty:
                 st.info('No positioning data available for this asset class on the selected date.')
@@ -74,7 +76,8 @@ if page == 'Overview':
                 else:
                     show_positioning_table(category_summary)
 else:
-    show_positioning_table(summary)
+    with panels[page]:
+        show_positioning_table(summary)
 st.download_button('Download summary CSV',summary.to_csv(index=False),'cftc_summary.csv','text/csv')
 if not summary.empty:
     st.plotly_chart(px.bar(summary,x='Asset',y='1yr percentile',color='Trader group',range_y=[0,100]),use_container_width=True)
